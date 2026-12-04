@@ -1,3 +1,35 @@
+# HireFlow
+
+HireFlow is a multi-tenant applicant tracking system (job portal). Candidates apply to open jobs with a PDF resume, and recruiters see the best applicants for each job first, ranked by an LLM with a quote from each resume as evidence.
+
+**Live app:** https://team-20.vercel.app
+
+## Features
+
+- Public careers page and job pages, no sign-in needed to browse
+- Candidate accounts, PDF resume upload and a "My applications" tracker
+- Recruiter dashboard: jobs, applications board, candidate search, tags and notes
+- AI-ranked "Top applicants" per job (Groq LLM, with a TF-IDF fallback)
+- Interview scheduling and notification services
+- Company-level data isolation (multi-tenant)
+
+## Tech stack
+
+Next.js 16, React 19, TypeScript, PostgreSQL (raw `pg`, no ORM), pnpm workspaces, Vitest, Docker Compose, Vercel.
+
+## Project structure
+
+| Path | What it holds |
+| --- | --- |
+| `services/core` | Main app: UI pages and API routes |
+| `services/scheduling` | Interview slots and scheduling service |
+| `services/notify` | Notification delivery service |
+| `src/modules` | Domain logic (applicants, candidates, ranking, scheduling, notifications) |
+| `packages/shared` | Shared auth, config and DB helpers |
+| `migrations`, `db` | SQL migrations and seed data |
+| `tests` | Test suite |
+| `docs` | Architecture and milestone briefs |
+
 ## Team
 - (Lead 1) (M3 lead) Nirmal Kumar : https://github.com/NIRMAL20062
 - (Lead 2) Vivek Kumar : https://github.com/VIVEK342004
@@ -51,35 +83,21 @@ A new applicant appears in the ranking at the position their resume earns, as so
 - A ranking is stored and reused until a new applicant applies to the job, so opening the page again does not call the LLM again. The LLM only re-ranks the 15 best resumes by simple similarity, and the rest follow in that order.
 - To use the LLM locally, set `GROQ_API_KEY` in `.env`. Without it, the simple ranking is used.
 
-# cps-template
-
-A multi-tenant applicant tracking system: three Node services (`svc-core`,
-`svc-scheduling`, `svc-notify`) sharing one Postgres database, built with
-Next.js, TypeScript, and raw `pg` (no ORM). See `docs/ARCHITECTURE.md` for
-how the pieces fit together and what you may not change.
-
-## Quickstart
+## Run locally
 
 ```bash
 pnpm install
-cp .env.example .env
-make up        # start Postgres + all services, block until healthy
-make migrate   # apply migrations
-make seed      # load deterministic seed data
-make test      # run the visible test suite
+cp .env.example .env     # set GROQ_API_KEY to enable the LLM ranking
+make up                  # start Postgres + all services
+make migrate             # apply migrations
+make seed                # load seed data
+make test                # run the test suite
 ```
 
-Ports 3000, 3002, 3003 and 5432 must be free on your machine. A Postgres you
-already run on 5432 stops `make up`.
+Ports 3000, 3002, 3003 and 5432 must be free. `make down` stops everything and removes volumes; `make boundaries` runs the module-boundary check.
 
-`make down` stops everything and removes volumes. `make boundaries` runs the
-module-boundary check. Nothing Postgres-related needs to be installed on your
-host. Every database command runs through the compose `db` container.
+## Documentation
 
-## Where things are documented
-
-- `docs/PROJECT-BRIEF.md` describes the app and how your team works. Start there.
-- `docs/MILESTONE-1-BRIEF.md` lists the tasks for Milestone 1.
-- `docs/ARCHITECTURE.md` explains how the three services and the database fit
-  together, lists the HTTP endpoints, and says what you must not change.
-- `CLAUDE.md` is empty. Fill it in as you learn the codebase.
+- `docs/PROJECT-BRIEF.md`: the app and how the team works
+- `docs/ARCHITECTURE.md`: how the services fit together and the HTTP endpoints
+- `docs/MILESTONE-1-BRIEF.md`, `MILESTONE-2-BRIEF.md`, `MILESTONE-3-BRIEF.md`: milestone tasks
