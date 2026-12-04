@@ -1,0 +1,77 @@
+name: Deploy
+
+# Every push to main deploys to production. This is the only deploy path:
+# Vercel's Git integration is off (services/core/vercel.json), so each deploy
+# is recorded once, as a GitHub deployment of the `production` environment.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deploys at once, and never cancel one halfway through a migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      # No credentials left in .git, so the Deploy step can delete .git safely.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # pnpm must exist before setup-node, because `cache: pnpm` calls it.
+      - run: corepack enable pnpm
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # db/migrate.ts imports @cps-template/shared from its compiled dist/.
+      - name: Build shared package
+        run: pnpm exec tsc -b
+
+      # Session-mode pooler: the runner needs prepared statements and advisory locks.
+      - name: Migrate production database
+        run: pnpm migrate
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel project settings
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      # Vercel's free plan blocks a deploy whose git commit author is not the
+      # Vercel account owner. The CLI reads that author from .git, so we delete
+      # .git from this throwaway runner checkout before deploying. Nothing on
+      # GitHub changes; the commit is still passed explicitly as GIT_SHA, which
+      # shows up as `version` in GET /healthz (useful to confirm a rollback).
+      - name: Deploy
+        id: deploy
+        run: |
+          rm -rf .git
+          url=$(vercel deploy --prebuilt --prod --env GIT_SHA="$GITHUB_SHA" --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

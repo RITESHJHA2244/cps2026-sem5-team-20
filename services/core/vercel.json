@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "pnpm --dir ../.. exec tsc -b && next build",
+  "regions": ["bom1"],
+  "git": { "deploymentEnabled": false }
+}

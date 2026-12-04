@@ -1,0 +1,15 @@
+version: 1
+team: team-20
+production:
+  url: https://team-20.vercel.app
+  frontend: null
+staging:
+  url: null
+agent:
+  endpoint: null
+feature_flags:
+  endpoint: /flags
+database:
+  provider: supabase
+  region: ap-south-1
+  postgres_major: 17
