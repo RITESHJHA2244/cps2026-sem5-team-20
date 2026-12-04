@@ -22,7 +22,8 @@ make seed      # deterministic seed data (runs inside the core container)
 
 ## Directory map
 
-- `services/core`: svc-core (port 3000), the only public service. Next.js App Router, routes in `app/**/route.ts`, auth in `proxy.ts`, helpers in `src/`.
+- `services/core`: svc-core (port 3000), the only public service. Next.js App Router: UI pages in `app/**/page.tsx` (careers, apply, recruiter jobs/applications/candidates, candidate login/signup/my applications), routes in `app/**/route.ts`, auth in `proxy.ts`, helpers and components in `src/`.
+- `src/modules`: domain logic with an `index.ts` per module (applicants, candidates, notifications, ranking, scheduling). Check boundaries with `make boundaries`.
 - `services/scheduling`: svc-scheduling (3002), interview slots/bookings. Internal, no auth.
 - `services/notify`: svc-notify (3003), notification log. Internal, no auth.
 - `packages/shared`: config, pg pool, password hashing, JWT. Services import its compiled `dist/`.
@@ -40,6 +41,14 @@ make seed      # deterministic seed data (runs inside the core container)
 - Workflow: one issue, one branch, one PR ("Closes #N"). There are no direct pushes or force-pushes to `main`, and merges use merge commits only.
 - Bug fixes: a failing-test commit (CI red), then a fix commit (CI green), then fill in the PR template with the report label.
 - Commits must not carry an AI co-author line (no `Co-Authored-By: Claude` or similar). `.claude/settings.json` sets `"attribution": false` for Claude Code. Before every push, read `git log origin/main..HEAD` and `git diff origin/main`.
+
+## Ranking (HireFlow)
+
+- `GET /api/jobs/:id/ranking` ranks a job's applicants. `src/modules/ranking` uses Groq when `GROQ_API_KEY` is set (re-ranks the 15 best TF-IDF matches) and falls back to TF-IDF cosine similarity.
+- Rankings are cached in the `ranking-cache` table and reused until a new applicant applies.
+- Resume text is untrusted: a prompt-injection attempt must never score above the TF-IDF rank or appear as a quote.
+- Candidates have their own accounts (`/public/candidates/*`), separate from recruiter users. Resumes are PDFs up to 4 MB with selectable text.
+- Never commit a real `GROQ_API_KEY`; set it in `.env` locally and in Vercel for production.
 
 ## Do not touch
 
